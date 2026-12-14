@@ -1,0 +1,22 @@
+# feishu-cli 客户端配置样例（调用方侧：如何连上独立部署的网关；与网关侧 gateway.yaml 相互独立）
+# 查找顺序：-c/--config → FEISHU_GW_CLIENT_CONFIG → 本包目录 client.yaml
+
+# 客户端本地状态目录（feishu.db：事件游标、账号绑定、发送去重与会话别名缓存）
+data_dir: ~/.feishu-cli
+bins:
+  # 仅用于把 deny_chats 中的 oc_ 开放群 ID 解析为群名（解析失败按 fail-closed 拒绝）
+  lark: lark-cli
+owner:
+  open_id: ""
+  timezone: Asia/Shanghai
+
+gateway:
+  enabled: false
+  # 留空时由 feishu-cli setup 自动发现 gateway.yaml 端点（如 ~/.feishu-gateway/run/gateway.sock）
+  gateway_socket: ""
+  gateway_url: ""
+  read_token_env: FEISHU_GW_READ_TOKEN
+  reply_token_env: FEISHU_GW_REPLY_TOKEN
+  agent_trigger: false
+  send_replies: false
+  deny_chats: []

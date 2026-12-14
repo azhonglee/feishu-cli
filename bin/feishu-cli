@@ -1,0 +1,9 @@
+#!/bin/sh
+# feishu-cli：以个人身份收发飞书消息（im / event），网关服务端位于 `feishu-cli gateway` 子命令下。
+# `gateway` 子命令直接执行 src/cli.ts：常驻进程命令行固定为 `node … src/cli.ts run …`，daemon-core 的进程身份校验据此识别网关进程。
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+if [ "${1-}" = "gateway" ]; then
+  shift
+  exec node --experimental-strip-types --disable-warning=ExperimentalWarning "$ROOT/src/cli.ts" "$@"
+fi
+exec node --experimental-strip-types --disable-warning=ExperimentalWarning "$ROOT/src/main.ts" "$@"

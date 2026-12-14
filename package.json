@@ -1,0 +1,32 @@
+{
+  "name": "feishu-cli",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "以个人身份收发飞书消息的 CLI（im / event，对齐 lark-cli im），内置独立常驻的飞书个人 Web 网关（feishu-cli gateway，跨 OS 用户/容器部署隔离加密 Cookie 与读写双令牌）",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "feishu-cli": "bin/feishu-cli"
+  },
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "typecheck": "tsc",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts"
+  },
+  "dependencies": {
+    "daemon-core": "git+https://github.com/azhonglee/daemon-core.git#v0.3.0",
+    "qrcode": "^1.5.4",
+    "tough-cookie": "^6.1.0",
+    "ws": "^8.23.0",
+    "yaml": "^2.8.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3"
+  }
+}
