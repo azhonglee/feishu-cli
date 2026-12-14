@@ -18,7 +18,6 @@
 #     --env-file /etc/feishu-gateway/secrets.env \
 #     feishu-gateway
 FROM node:22-alpine AS builder
-RUN apk add --no-cache git ca-certificates
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
 RUN npm ci --ignore-scripts
@@ -26,7 +25,6 @@ COPY src ./src
 RUN npm run build
 
 FROM node:22-alpine AS deps
-RUN apk add --no-cache git ca-certificates
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts

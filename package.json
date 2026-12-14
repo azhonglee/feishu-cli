@@ -58,7 +58,7 @@
     "release:check": "test -z \"$(git status --porcelain)\" && npm run check:publish-deps && npm run check:lockfile && npm run check"
   },
   "dependencies": {
-    "daemon-core": "git+https://github.com/azhonglee/daemon-core.git#v0.3.0",
+    "daemon-core": "^0.3.0",
     "qrcode": "^1.5.4",
     "tough-cookie": "^6.1.0",
     "ws": "^8.23.0",
