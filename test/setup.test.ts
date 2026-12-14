@@ -701,8 +701,10 @@ data_dir: ${path.join(dir, "d2")}
       fs.writeFileSync(explicitCfg, "allow_reply: true\n", "utf8");
       fs.writeFileSync(envCfg, "allow_reply: false\n", "utf8");
 
-      // 默认：两者都指向安装目录 gateway.yaml（零分裂）
-      assert.equal(readGatewayYamlReadOnly(undefined, {}).file, path.resolve(defaultGatewayConfigPath({ env: {} })));
+      // 默认：两者都指向 ~/.feishu-gateway/gateway.yaml（零分裂），且 dataDir 同样遵循 env.HOME
+      const defaultProbe = readGatewayYamlReadOnly(undefined, { HOME: tmp });
+      assert.equal(defaultProbe.file, path.resolve(defaultGatewayConfigPath({ env: { HOME: tmp } })));
+      assert.equal(defaultProbe.dataDir, path.join(tmp, ".feishu-gateway"));
 
       // FEISHU_GW_CONFIG 与显式路径优先
       assert.equal(readGatewayYamlReadOnly(undefined, { FEISHU_GW_CONFIG: envCfg }).file, envCfg);

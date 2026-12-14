@@ -99,7 +99,7 @@ export const IM_SHORTCUTS: Record<string, ImShortcut> = {
 };
 
 const GLOBAL_OPTS = `全局选项：
-  -c, --config <path>   客户端配置文件（默认 FEISHU_GW_CLIENT_CONFIG → 安装目录 client.yaml）
+  -c, --config <path>   客户端配置文件（默认 FEISHU_GW_CLIENT_CONFIG → ~/.feishu-cli/client.yaml）
   --json                输出机器可读 JSON 信封（{ ok, data | error }）
   -h, --help            显示帮助`;
 

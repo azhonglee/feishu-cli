@@ -1,4 +1,4 @@
-# feishu-cli 网关（feishu-cli gateway）配置。复制为 gateway.yaml 后按需修改（gateway.yaml 不进 git）。
+# feishu-cli 网关（feishu-cli gateway）配置。默认位于 ~/.feishu-gateway/gateway.yaml（可用 FEISHU_GW_CONFIG 覆盖，切勿提交到 git）。
 # 强烈建议以独立 OS 用户或独立容器部署，与客户端进程和外部子进程物理隔离。
 
 # 网关独占数据目录（建议 0700，仅网关 OS 用户可访问）：

@@ -9,13 +9,21 @@
 
 ## 安装
 
-需要 Node.js ≥ 22.13（直接以 `--experimental-strip-types` 运行 TypeScript，无构建产物）。
+需要 Node.js ≥ 22.13（常驻网关管理依赖 Linux `flock` 与 `/proc`）。
+
+```bash
+npm install -g @azhonglee/feishu-cli
+```
+
+从源码开发或本地安装：
 
 ```bash
 git clone https://github.com/azhonglee/feishu-cli.git
-cd feishu-cli && npm ci
-ln -s "$PWD/bin/feishu-cli" ~/.local/bin/feishu-cli    # 或把 bin/ 加入 PATH
+cd feishu-cli && npm ci && npm run build
+npm link                                               # 或 ln -s "$PWD/bin/feishu-cli" ~/.local/bin/feishu-cli
 ```
+
+> 默认配置文件路径为 `~/.feishu-gateway/gateway.yaml`（可用 `FEISHU_GW_CONFIG` 覆盖）与 `~/.feishu-cli/client.yaml`（可用 `FEISHU_GW_CLIENT_CONFIG` 或 `-c/--config` 覆盖）。
 
 ## 快速开始
 
@@ -54,11 +62,16 @@ feishu-cli event consume --event-types message
 - systemd：[deploy/feishu-gateway.service](deploy/feishu-gateway.service)（跨 OS 用户隔离 Cookie 与令牌）
 - 容器：[deploy/Dockerfile.gateway](deploy/Dockerfile.gateway)
 
-## 开发
+## 开发与发布
 
 ```bash
-npm run check      # tsc + node --test
+npm run check      # tsc + build(dist/) + node --test
 ```
+
+发布到 npm（`@azhonglee/feishu-cli`）：
+
+1. 确认 `package.json` 中的 `daemon-core` 依赖已指向已发布的 npm 版本号（不可带 `git+` 地址）。
+2. 升 `package.json` 版本并提交，在干净工作区跑 `npm run release:check`，再打 tag 推送：`git tag -a vX.Y.Z -m vX.Y.Z && git push origin main vX.Y.Z`（[publish.yml](.github/workflows/publish.yml) 经 npm Trusted Publishing / OIDC 自动发包；**首次发布新包**须先本地执行 `npm login && npm publish --access public`，再到 npmjs.com 包设置页绑定 Trusted Publisher）。
 
 约束见 [AGENTS.md](AGENTS.md)。
 

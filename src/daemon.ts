@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import {
   acquireDaemonLock,
   detectManagedForegroundMode,
@@ -25,8 +26,11 @@ import {
 } from "daemon-core";
 
 /**
- * 独立飞书个人 Web 网关后台常驻与单实例锁配置（薄包装，复用零依赖 `daemon-core` 包，经 git tag 显式升级）。
+ * 独立飞书个人 Web 网关后台常驻与单实例锁配置（薄包装，复用零依赖 `daemon-core` 包）。
  */
+
+const PACKAGE_NAME = "@azhonglee/feishu-cli";
+const IS_TS_RUNTIME = fileURLToPath(import.meta.url).endsWith(".ts");
 
 export const GATEWAY_READY_FD_ENV = "FEISHU_GW_DAEMON_READY_FD";
 export const GATEWAY_RESTART_DELAY_ENV = "FEISHU_GW_RESTART_DELAY_MS";
@@ -61,13 +65,17 @@ const GATEWAY_PROFILE: DaemonProfile = {
     stopTimeoutMs: 20_000,
     logMaxBytes: 20 * 1024 * 1024,
   },
+  nodeArgs: IS_TS_RUNTIME ? undefined : [],
   processIdentity: {
     allowedBinaryNames: ["feishu-cli"],
-    // 不设无条件放行的脚本后缀：无论是否传 cliFile，都必须通过 checkoutRules 核对项目根 package.json 名为 feishu-cli
+    // 不设无条件放行的脚本后缀：无论是否传 cliFile，都必须通过 checkoutRules 核对项目根 package.json 名为 @azhonglee/feishu-cli
     scriptSuffixes: [],
-    packageName: "feishu-cli",
-    // 真实网关进程（bin/feishu-cli gateway → exec node <root>/src/cli.ts、supervisor / worker / Docker）的脚本参数都是 <root>/src/cli.ts
-    checkoutRules: [{ suffix: "/src/cli.ts", packageName: "feishu-cli" }],
+    packageName: PACKAGE_NAME,
+    // 真实网关进程（bin/feishu-cli gateway / Docker / npm 全局安装为 dist/cli.js；源码单测直跑为 src/cli.ts）
+    checkoutRules: [
+      { suffix: "/dist/cli.js", packageName: PACKAGE_NAME },
+      { suffix: "/src/cli.ts", packageName: PACKAGE_NAME },
+    ],
   },
   systemdStopHint: (pid) =>
     `当前 feishu-gateway 由 systemd 托管运行（PID ${pid}），请使用 \`sudo systemctl stop feishu-gateway\`（或 \`systemctl --user stop feishu-gateway\`）停止`,

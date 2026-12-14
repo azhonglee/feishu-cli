@@ -34,7 +34,7 @@ description: >-
 
 ## 1. 环境与连通性
 
-全局选项：`-c/--config <client.yaml>`（默认 `FEISHU_GW_CLIENT_CONFIG` → 安装目录 `client.yaml`）与 `--json`（`{ ok, data | error }` 信封）。
+全局选项：`-c/--config <client.yaml>`（默认 `FEISHU_GW_CLIENT_CONFIG` → `~/.feishu-cli/client.yaml`）与 `--json`（`{ ok, data | error }` 信封）。
 
 ```bash
 feishu-cli status --json                 # 网关连接、登录态、写开关与协议兼容

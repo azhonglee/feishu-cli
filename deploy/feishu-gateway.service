@@ -12,7 +12,9 @@
 #        openssl rand -base64 32 | tr '+/' '-_' | tr -d '=' | sudo tee /etc/feishu-gateway/secrets/read-token >/dev/null
 #        openssl rand -base64 32 | tr '+/' '-_' | tr -d '=' | sudo tee /etc/feishu-gateway/secrets/reply-token >/dev/null
 #        sudo chmod 0600 /etc/feishu-gateway/secrets/*
-#   3. 准备配置文件 /etc/feishu-gateway/gateway.yaml（仅 feishu-gw 可读，不给 feishu-gw-client 权限）：
+#   3. 准备程序与配置文件 /etc/feishu-gateway/gateway.yaml（仅 feishu-gw 可读，不给 feishu-gw-client 权限）：
+#        # 若从源码部署到 /opt/feishu-cli，先在 /opt/feishu-cli 执行 `npm ci --ignore-scripts && npm run build` 生成 dist/；
+#        # 若通过 `npm i -g @azhonglee/feishu-cli` 安装，则将下方 /opt/feishu-cli/bin/feishu-cli 改为全局 feishu-cli 路径。
 #        sudo install -m 0600 -o feishu-gw -g root /opt/feishu-cli/gateway.example.yaml /etc/feishu-gateway/gateway.yaml
 #        # 将其中 data_dir 改为 /var/lib/feishu-gateway，listen.socket 改为 /run/feishu-gateway/gateway.sock，
 #        # listen.socket_mode 保持 "0660"，allow_reply 默认 false

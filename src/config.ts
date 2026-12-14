@@ -1,16 +1,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
 import { isLoopbackHostname, isValidOctalSocketMode, parseSocketMode } from "./protocol.ts";
 
-/** feishu-cli 安装目录（仓库根）。 */
-const GATEWAY_PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-export function expandHomePath(p: string): string {
-  return p.startsWith("~/") ? path.join(os.homedir(), p.slice(2)) : p;
+export function expandHomePath(p: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (p === "~") return env.HOME?.trim() || os.homedir();
+  if (p.startsWith("~/")) return path.join(env.HOME?.trim() || os.homedir(), p.slice(2));
+  return p;
 }
 
 const GatewaySchema = z.object({
@@ -49,32 +47,37 @@ export type GatewayConfig = z.infer<typeof GatewaySchema> & {
 
 export const GatewayConfigSchema = GatewaySchema;
 
-export function defaultGatewayConfigPath(opts: { pkgRoot?: string; env?: NodeJS.ProcessEnv } = {}): string {
+export function defaultGatewayConfigPath(opts: { homeDir?: string; env?: NodeJS.ProcessEnv } = {}): string {
   const env = opts.env ?? process.env;
   const fromEnv = env.FEISHU_GW_CONFIG?.trim();
-  if (fromEnv) return fromEnv;
-  const pkgRoot = opts.pkgRoot ?? GATEWAY_PKG_ROOT;
-  return path.join(pkgRoot, "gateway.yaml");
+  if (fromEnv) return expandHomePath(fromEnv, env);
+  const home = opts.homeDir ?? (env.HOME?.trim() || os.homedir());
+  return path.join(home, ".feishu-gateway", "gateway.yaml");
 }
 
-export function loadGatewayConfig(file = defaultGatewayConfigPath(), opts: { required?: boolean } = {}): GatewayConfig {
-  const required = opts.required ?? !!process.env.FEISHU_GW_CONFIG?.trim();
+export function loadGatewayConfig(
+  file?: string,
+  opts: { required?: boolean; env?: NodeJS.ProcessEnv } = {},
+): GatewayConfig {
+  const env = opts.env ?? process.env;
+  const resolvedFile = file ? expandHomePath(file, env) : defaultGatewayConfigPath({ env });
+  const required = opts.required ?? !!env.FEISHU_GW_CONFIG?.trim();
   let raw: unknown = {};
   try {
-    raw = YAML.parse(fs.readFileSync(file, "utf8")) ?? {};
+    raw = YAML.parse(fs.readFileSync(resolvedFile, "utf8")) ?? {};
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" && !required) {
       raw = {};
     } else if (code === "ENOENT") {
-      throw new Error(`找不到网关配置文件 ${file}`);
+      throw new Error(`找不到网关配置文件 ${resolvedFile}`);
     } else {
-      throw new Error(`无法读取网关配置文件 ${file}：${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`无法读取网关配置文件 ${resolvedFile}：${e instanceof Error ? e.message : String(e)}`);
     }
   }
   const parsed = GatewaySchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`网关配置文件 ${file} 有误：\n${z.prettifyError(parsed.error)}`);
+    throw new Error(`网关配置文件 ${resolvedFile} 有误：\n${z.prettifyError(parsed.error)}`);
   }
   const cfg = parsed.data;
   const socketRaw = cfg.listen.socket.trim();
@@ -100,15 +103,15 @@ export function loadGatewayConfig(file = defaultGatewayConfigPath(), opts: { req
     throw new Error(`listen.socket_mode「${cfg.listen.socket_mode}」不合法：仅允许属主可读写且不对 other 开放权限（如 0600 / 0660）`);
   }
 
-  const dataDir = path.resolve(expandHomePath(cfg.data_dir));
+  const dataDir = path.resolve(expandHomePath(cfg.data_dir, env));
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const socketPath = socketRaw ? path.resolve(expandHomePath(socketRaw)) : "";
+  const socketPath = socketRaw ? path.resolve(expandHomePath(socketRaw, env)) : "";
 
   return {
     ...cfg,
     listen: { ...cfg.listen, host },
     dataDir,
-    file,
+    file: resolvedFile,
     socketPath,
     socketMode: parseSocketMode(cfg.listen.socket_mode),
   };

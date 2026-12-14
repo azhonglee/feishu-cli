@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { PwClientConfigSchema, validateGatewayClientConfig, type PwClientConfig } from "./config.ts";
+import { ensurePwClientConfigFile, PwClientConfigSchema, validateGatewayClientConfig, type PwClientConfig } from "./config.ts";
 import {
   inspectPersonalWebGateway,
   PersonalWebBridge,
@@ -580,6 +580,7 @@ export async function handleClientCommand(ctx: ClientCommandContext): Promise<bo
       ],
       2,
     );
+    ensurePwClientConfigFile(cfg.file);
     const res = await runPersonalWebSetup(
       {
         cfgFile: cfg.file,

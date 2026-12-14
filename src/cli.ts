@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { defaultGatewayConfigPath, loadGatewayConfig } from "./config.ts";
+import { defaultGatewayConfigPath, expandHomePath, loadGatewayConfig } from "./config.ts";
 import {
   acquireGatewayLock,
   detectManagedForegroundMode,
@@ -220,7 +220,8 @@ export async function runGatewayCli(argv: string[]): Promise<void> {
     return;
   }
 
-  const explicitCfg = values.config?.trim() || process.env.FEISHU_GW_CONFIG?.trim();
+  const explicitCfgRaw = values.config?.trim() || process.env.FEISHU_GW_CONFIG?.trim();
+  const explicitCfg = explicitCfgRaw ? path.resolve(expandHomePath(explicitCfgRaw)) : undefined;
   const cfgPath = explicitCfg || defaultGatewayConfigPath();
 
   if (cmd === "init") {

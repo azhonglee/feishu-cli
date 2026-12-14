@@ -647,7 +647,7 @@ export function resolveGatewayClientConfig(
 ): ResolvedGatewayClientConfig {
   const socketRaw = gwCfg.gateway_socket.trim();
   const urlRaw = gwCfg.gateway_url.trim();
-  const socketPath = socketRaw ? path.resolve(expandHome(socketRaw)) : undefined;
+  const socketPath = socketRaw ? path.resolve(expandHome(socketRaw, env)) : undefined;
   const baseUrl = urlRaw || undefined;
   const readEnvName = gwCfg.read_token_env.trim();
   const replyEnvName = gwCfg.reply_token_env.trim();

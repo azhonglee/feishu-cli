@@ -1,5 +1,5 @@
 # feishu-cli 客户端配置样例（调用方侧：如何连上独立部署的网关；与网关侧 gateway.yaml 相互独立）
-# 查找顺序：-c/--config → FEISHU_GW_CLIENT_CONFIG → 本包目录 client.yaml
+# 查找顺序：-c/--config → FEISHU_GW_CLIENT_CONFIG → ~/.feishu-cli/client.yaml
 
 # 客户端本地状态目录（feishu.db：事件游标、账号绑定、发送去重与会话别名缓存）
 data_dir: ~/.feishu-cli

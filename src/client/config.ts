@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -6,8 +7,26 @@ import { z } from "zod";
 import { ENV_NAME_RE, validateLoopbackGatewayUrl } from "../protocol.ts";
 import { expandHome } from "./util.ts";
 
-/** feishu-cli 安装目录（仓库根）。 */
-const GATEWAY_PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+const FALLBACK_CLIENT_YAML = `# feishu-cli 客户端配置（由 feishu-cli setup 生成，请勿提交到版本库）。
+data_dir: ~/.feishu-cli
+bins:
+  lark: lark-cli
+owner:
+  open_id: ""
+  timezone: Asia/Shanghai
+
+gateway:
+  enabled: false
+  gateway_socket: ""
+  gateway_url: ""
+  read_token_env: FEISHU_GW_READ_TOKEN
+  reply_token_env: FEISHU_GW_REPLY_TOKEN
+  agent_trigger: false
+  send_replies: false
+  deny_chats: []
+`;
 
 /**
  * 网关客户端连接配置（调用方侧：如何连上独立部署的 feishu-gateway；与网关侧 gateway.yaml 相互独立）。
@@ -85,38 +104,85 @@ export interface PwClientConfig {
   gateway: GatewayClientConfig;
 }
 
-/** 客户端配置路径：FEISHU_GW_CLIENT_CONFIG → 安装目录 client.yaml。 */
+/** 客户端配置路径：FEISHU_GW_CLIENT_CONFIG → ~/.feishu-cli/client.yaml。 */
 export function defaultPwClientConfigPath(env: NodeJS.ProcessEnv = process.env): string {
-  return env.FEISHU_GW_CLIENT_CONFIG?.trim() || path.join(GATEWAY_PKG_ROOT, "client.yaml");
+  const fromEnv = env.FEISHU_GW_CLIENT_CONFIG?.trim();
+  if (fromEnv) return expandHome(fromEnv, env);
+  const home = env.HOME?.trim() || os.homedir();
+  return path.join(home, ".feishu-cli", "client.yaml");
+}
+
+function readClientTemplate(): string {
+  try {
+    return fs.readFileSync(path.join(PKG_ROOT, "client.example.yaml"), "utf8");
+  } catch {
+    return FALLBACK_CLIENT_YAML;
+  }
+}
+
+/** 仅当目标客户端配置文件不存在时原子创建（0600，不跟随符号链接），绝不覆盖已有配置。 */
+export function ensurePwClientConfigFile(cfgPath: string): "created" | "reused" {
+  try {
+    const st = fs.lstatSync(cfgPath);
+    if (st.isDirectory()) {
+      throw new Error(`配置文件路径 ${cfgPath} 是目录，无法作为 client.yaml`);
+    }
+    return "reused";
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+
+  fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(cfgPath, flags, 0o600);
+    if (process.platform !== "win32") fs.fchmodSync(fd, 0o600);
+    fs.writeFileSync(fd, readClientTemplate(), "utf8");
+    fs.fsyncSync(fd);
+    return "created";
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return "reused";
+    throw e;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+  }
 }
 
 export function loadPwClientConfig(
-  file = defaultPwClientConfigPath(),
+  file?: string,
   opts: { required?: boolean; env?: NodeJS.ProcessEnv } = {},
 ): PwClientConfig {
   const env = opts.env ?? process.env;
+  const resolvedFile = file ? expandHome(file, env) : defaultPwClientConfigPath(env);
   const required = opts.required ?? Boolean(env.FEISHU_GW_CLIENT_CONFIG?.trim());
   let raw: unknown = {};
   try {
-    raw = YAML.parse(fs.readFileSync(file, "utf8")) ?? {};
+    raw = YAML.parse(fs.readFileSync(resolvedFile, "utf8")) ?? {};
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" && !required) raw = {};
-    else if (code === "ENOENT") throw new Error(`找不到网关客户端配置文件 ${file}`);
-    else throw new Error(`无法读取网关客户端配置文件 ${file}：${e instanceof Error ? e.message : String(e)}`);
+    else if (code === "ENOENT") throw new Error(`找不到网关客户端配置文件 ${resolvedFile}`);
+    else throw new Error(`无法读取网关客户端配置文件 ${resolvedFile}：${e instanceof Error ? e.message : String(e)}`);
   }
   const parsed = PwClientConfigSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`网关客户端配置文件 ${file} 有误：\n${z.prettifyError(parsed.error)}`);
+    throw new Error(`网关客户端配置文件 ${resolvedFile} 有误：\n${z.prettifyError(parsed.error)}`);
   }
   const issues = validateGatewayClientConfig(parsed.data.gateway);
   if (issues.length) {
     throw new Error(`网关客户端配置有误：\n${issues.map((i) => `- ${i.path}: ${i.message}`).join("\n")}`);
   }
-  const dataDir = path.resolve(expandHome(parsed.data.data_dir));
+  const dataDir = path.resolve(expandHome(parsed.data.data_dir, env));
   fs.mkdirSync(dataDir, { recursive: true });
   return {
-    file,
+    file: resolvedFile,
     dataDir,
     bins: parsed.data.bins,
     owner: parsed.data.owner,

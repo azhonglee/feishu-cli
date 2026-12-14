@@ -1,8 +1,26 @@
 {
-  "name": "feishu-cli",
+  "name": "@azhonglee/feishu-cli",
   "version": "0.1.0",
   "license": "MIT",
   "description": "以个人身份收发飞书消息的 CLI（im / event，对齐 lark-cli im），内置独立常驻的飞书个人 Web 网关（feishu-cli gateway，跨 OS 用户/容器部署隔离加密 Cookie 与读写双令牌）",
+  "keywords": [
+    "feishu",
+    "lark",
+    "cli",
+    "im",
+    "gateway"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/azhonglee/feishu-cli.git"
+  },
+  "homepage": "https://github.com/azhonglee/feishu-cli#readme",
+  "bugs": {
+    "url": "https://github.com/azhonglee/feishu-cli/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -10,10 +28,34 @@
   "bin": {
     "feishu-cli": "bin/feishu-cli"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "gateway.example.yaml",
+    "client.example.yaml",
+    "skills"
+  ],
   "scripts": {
-    "check": "npm run typecheck && npm test",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run check:publish-deps && npm run check:lockfile && npm run check",
     "typecheck": "tsc",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts"
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "check": "npm run typecheck && npm run build && npm test",
+    "check:lockfile": "node scripts/check-lockfile.mjs",
+    "check:publish-deps": "node scripts/check-publish-deps.mjs",
+    "release:check": "test -z \"$(git status --porcelain)\" && npm run check:publish-deps && npm run check:lockfile && npm run check"
   },
   "dependencies": {
     "daemon-core": "git+https://github.com/azhonglee/daemon-core.git#v0.3.0",
@@ -27,6 +69,6 @@
     "@types/node": "^22.18.0",
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.2",
-    "typescript": "^5.9.3"
+    "typescript": "5.9.3"
   }
 }

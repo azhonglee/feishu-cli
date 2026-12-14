@@ -96,8 +96,11 @@ function listAllFiles(rootDir: string): string[] {
   return out;
 }
 
-test("后台常驻内核只来自依赖包 daemon-core（固定 git tag），禁止恢复本地副本", () => {
+test("后台常驻内核只来自依赖包 daemon-core（npm 版本或固定 git tag），禁止恢复本地副本", () => {
   const copies = listAllFiles(ROOT).filter((f) => /^daemon-core\.(?:[cm]?[jt]s)$/.test(path.basename(f)));
-  assert.deepEqual(copies.map((f) => path.relative(ROOT, f)), [], "内核改动去 azhonglee/daemon-core 提交并打 tag 后再升级依赖");
-  assert.match(pkg.dependencies?.["daemon-core"] ?? "", /^git\+https:\/\/github\.com\/azhonglee\/daemon-core\.git#v\d+\.\d+\.\d+$/);
+  assert.deepEqual(copies.map((f) => path.relative(ROOT, f)), [], "内核改动去 azhonglee/daemon-core 提交并发布后再升级依赖");
+  assert.match(
+    pkg.dependencies?.["daemon-core"] ?? "",
+    /^(?:\^|~)?\d+\.\d+\.\d+$|^git\+https:\/\/github\.com\/azhonglee\/daemon-core\.git#v\d+\.\d+\.\d+$/,
+  );
 });

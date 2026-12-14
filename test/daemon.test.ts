@@ -628,30 +628,63 @@ if (held.status !== "acquired") process.exit(6);
     const standaloneGwCli = path.join(standaloneGwRepo, "src", "cli.ts");
     const renamedRepo = path.join(dir, "standalone-feishu-cli");
     const renamedCli = path.join(renamedRepo, "src", "cli.ts");
-    // 后缀边界：位于 feishu-cli 检出内、但只是以 "src/cli.ts" 结尾（xsrc/cli.ts）的脚本必须拒绝
+    const distInstalledRepo = path.join(dir, "npm-global-feishu-cli");
+    const distInstalledCli = path.join(distInstalledRepo, "dist", "cli.js");
+    // 旧无 scope 包名（与 npm 上第三方同名包冲突）不得再视为同包
+    const unscopedRepo = path.join(dir, "unscoped-feishu-cli");
+    const unscopedCli = path.join(unscopedRepo, "dist", "cli.js");
+    // 后缀边界：位于同包检出内、但只是以 "src/cli.ts" 或 "dist/cli.js" 结尾（xsrc/cli.ts、xdist/cli.js）的脚本必须拒绝
     const xbinRepo = path.join(dir, "xsrc-feishu-cli");
     const xbinGw = path.join(xbinRepo, "xsrc", "cli.ts");
-    // 符号链接规范化：spoof/ 自称 feishu-cli 检出，src/cli.ts 却是指向无关仓库脚本的软链，必须按真实路径判定后拒绝
+    const xdistGw = path.join(xbinRepo, "xdist", "cli.js");
+    // 符号链接规范化：spoof/ 自称同包检出，src/cli.ts 却是指向无关仓库脚本的软链，必须按真实路径判定后拒绝
     const spoofRepo = path.join(dir, "spoof");
     const decoyBinGwLink = path.join(spoofRepo, "src", "cli.ts");
     const decoyScript = path.join(dir, "decoy.mjs");
-    for (const p of [otherGwCli, otherGwPkgCli, wtGwCli, wtGwPkgCli, standaloneGwCli, renamedCli, xbinGw, decoyBinGwLink]) {
+    for (const p of [
+      otherGwCli,
+      otherGwPkgCli,
+      wtGwCli,
+      wtGwPkgCli,
+      standaloneGwCli,
+      renamedCli,
+      distInstalledCli,
+      unscopedCli,
+      xbinGw,
+      xdistGw,
+      decoyBinGwLink,
+    ]) {
       fs.mkdirSync(path.dirname(p), { recursive: true });
     }
     const sleeperCode = "setInterval(() => undefined, 10_000);\n";
     fs.writeFileSync(path.join(otherRepo, "package.json"), JSON.stringify({ name: "other-app" }), "utf8");
-    for (const p of [otherGwCli, otherGwPkgCli, otherPaCli, wtGwCli, wtGwPkgCli, standaloneGwCli, renamedCli, xbinGw, decoyScript]) {
+    for (const p of [
+      otherGwCli,
+      otherGwPkgCli,
+      otherPaCli,
+      wtGwCli,
+      wtGwPkgCli,
+      standaloneGwCli,
+      renamedCli,
+      distInstalledCli,
+      unscopedCli,
+      xbinGw,
+      xdistGw,
+      decoyScript,
+    ]) {
       fs.writeFileSync(p, sleeperCode, "utf8");
     }
     fs.writeFileSync(path.join(parentMonorepo, "package.json"), JSON.stringify({ name: "other-monorepo" }), "utf8");
     fs.writeFileSync(path.join(wtGwPkgDir, "package.json"), JSON.stringify({ name: "feishu-gateway" }), "utf8");
     fs.writeFileSync(path.join(standaloneGwRepo, "package.json"), JSON.stringify({ name: "feishu-gateway" }), "utf8");
-    fs.writeFileSync(path.join(renamedRepo, "package.json"), JSON.stringify({ name: "feishu-cli" }), "utf8");
-    fs.writeFileSync(path.join(xbinRepo, "package.json"), JSON.stringify({ name: "feishu-cli" }), "utf8");
-    // 若后缀边界失效（按 "src/cli.ts" 截取），推算出的项目根会是 xsrc-feishu-cli/x：在那里也放一个 feishu-cli package.json，确保回归能被测出
+    fs.writeFileSync(path.join(renamedRepo, "package.json"), JSON.stringify({ name: "@azhonglee/feishu-cli" }), "utf8");
+    fs.writeFileSync(path.join(distInstalledRepo, "package.json"), JSON.stringify({ name: "@azhonglee/feishu-cli" }), "utf8");
+    fs.writeFileSync(path.join(unscopedRepo, "package.json"), JSON.stringify({ name: "feishu-cli" }), "utf8");
+    fs.writeFileSync(path.join(xbinRepo, "package.json"), JSON.stringify({ name: "@azhonglee/feishu-cli" }), "utf8");
+    // 若后缀边界失效（按 "src/cli.ts" / "dist/cli.js" 截取），推算出的项目根会是 xsrc-feishu-cli/x：在那里也放一个同包 package.json，确保回归能被测出
     fs.mkdirSync(path.join(xbinRepo, "x"), { recursive: true });
-    fs.writeFileSync(path.join(xbinRepo, "x", "package.json"), JSON.stringify({ name: "feishu-cli" }), "utf8");
-    fs.writeFileSync(path.join(spoofRepo, "package.json"), JSON.stringify({ name: "feishu-cli" }), "utf8");
+    fs.writeFileSync(path.join(xbinRepo, "x", "package.json"), JSON.stringify({ name: "@azhonglee/feishu-cli" }), "utf8");
+    fs.writeFileSync(path.join(spoofRepo, "package.json"), JSON.stringify({ name: "@azhonglee/feishu-cli" }), "utf8");
     fs.symlinkSync(otherPaCli, decoyBinGwLink);
 
     const procs: ReturnType<typeof spawn>[] = [];
@@ -671,38 +704,106 @@ if (held.status !== "acquired") process.exit(6);
     const gwRenamedAbs = launch(process.execPath, [...nodeFlags, renamedCli, "run"]);
     // cwd 选在 renamedRepo/src、argv 为 cli.ts：只有按 /proc/<pid>/cwd 解析才得到 renamedRepo/src/cli.ts（按测试进程 cwd 会得到无效路径）
     const gwRenamedRel = launch(process.execPath, [...nodeFlags, "cli.ts", "run"], path.join(renamedRepo, "src"));
+    const gwDistAbs = launch(process.execPath, [distInstalledCli, "run"]);
+    const gwDistRel = launch(process.execPath, ["cli.js", "run"], path.join(distInstalledRepo, "dist"));
+    const gwUnscoped = launch(process.execPath, [unscopedCli, "run"]);
     const gwSpoofSymlink = launch(process.execPath, [...nodeFlags, decoyBinGwLink, "run"]);
     const gwXbin = launch(process.execPath, [...nodeFlags, xbinGw, "run"]);
+    const gwXdist = launch(process.execPath, [xdistGw, "run"]);
     const decoyTrailingGw = launch(process.execPath, [decoyScript, "run", GW_CLI]);
     try {
       assert.equal(await waitUntil(() => procs.every((p) => p.pid !== undefined && isPidAlive(p.pid)), 5_000), true);
-      // 只认 feishu-cli 自身：精确 cliFile，或项目根 package.json 名为 feishu-cli 的同包检出；不再兼容 monorepo / feishu-gateway 旧布局
+      // 只认 @azhonglee/feishu-cli 自身：精确 cliFile，或项目根 package.json 名为 @azhonglee/feishu-cli 的同包检出 / dist 安装
       assert.equal(isExpectedGatewayProcess(gwAbsOther.pid!), false);
       assert.equal(isExpectedGatewayProcess(gwAbsOther.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(gwAbsOther.pid!, otherGwCli), true, "精确 cliFile 仍放行");
       assert.equal(isExpectedGatewayProcess(gwRelOther.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(gwRelOther.pid!, otherGwCli), true);
       assert.equal(isExpectedGatewayProcess(gwWorktreeAbs.pid!, GW_CLI), false, "外部 monorepo 的 src/gateway/cli.ts 不应视为网关");
-      assert.equal(isExpectedGatewayProcess(gwWorktreePkgAbs.pid!, GW_CLI), false, "非 feishu-cli 的子包不应视为网关");
+      assert.equal(isExpectedGatewayProcess(gwWorktreePkgAbs.pid!, GW_CLI), false, "非本包的子包不应视为网关");
       assert.equal(isExpectedGatewayProcess(gwOtherPkgAbs.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(gwStandaloneAbs.pid!, GW_CLI), false, "改名前的 feishu-gateway 包不再视为网关");
       assert.equal(isExpectedGatewayProcess(gwStandaloneAbs.pid!), false);
       assert.equal(isExpectedGatewayProcess(gwStandaloneRel.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(gwStandaloneRel.pid!), false);
-      assert.equal(isExpectedGatewayProcess(gwRenamedAbs.pid!, GW_CLI), true, "其他 feishu-cli 检出（worktree / 滚动发布目录）须视为同包");
+      assert.equal(isExpectedGatewayProcess(gwRenamedAbs.pid!, GW_CLI), true, "其他同包源码检出（worktree）须视为同包");
       assert.equal(isExpectedGatewayProcess(gwRenamedAbs.pid!), true);
       assert.equal(isExpectedGatewayProcess(gwRenamedRel.pid!, GW_CLI), true, "同包检出的相对 argv 须经 /proc/<pid>/cwd 解析后放行");
       assert.equal(isExpectedGatewayProcess(gwRenamedRel.pid!), true);
+      assert.equal(isExpectedGatewayProcess(gwDistAbs.pid!, GW_CLI), true, "npm 安装的 dist/cli.js 须视为同包");
+      assert.equal(isExpectedGatewayProcess(gwDistAbs.pid!), true);
+      assert.equal(isExpectedGatewayProcess(gwDistRel.pid!, GW_CLI), true, "dist/cli.js 相对 argv 经 /proc/<pid>/cwd 解析后放行");
+      assert.equal(isExpectedGatewayProcess(gwDistRel.pid!), true);
+      assert.equal(isExpectedGatewayProcess(gwUnscoped.pid!, GW_CLI), false, "无 scope 的 feishu-cli 包不得视为同包");
+      assert.equal(isExpectedGatewayProcess(gwUnscoped.pid!), false);
       assert.equal(isExpectedGatewayProcess(gwSpoofSymlink.pid!), false);
       assert.equal(isExpectedGatewayProcess(gwSpoofSymlink.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(gwXbin.pid!), false, "xsrc/cli.ts 不满足 /src/cli.ts 路径边界");
       assert.equal(isExpectedGatewayProcess(gwXbin.pid!, GW_CLI), false);
+      assert.equal(isExpectedGatewayProcess(gwXdist.pid!), false, "xdist/cli.js 不满足 /dist/cli.js 路径边界");
+      assert.equal(isExpectedGatewayProcess(gwXdist.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(decoyTrailingGw.pid!, GW_CLI), false);
       assert.equal(isExpectedGatewayProcess(decoyTrailingGw.pid!), false);
     } finally {
       for (const p of procs) {
         if (p.exitCode === null) p.kill("SIGKILL");
       }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("bin/feishu-cli gateway run/stop 以编译产物 dist/cli.js 运行常驻守护且不携带 --experimental-strip-types", async () => {
+    const bin = path.join(PKG_ROOT, "bin", "feishu-cli");
+    const distCli = path.join(PKG_ROOT, "dist", "cli.js");
+    assert.ok(fs.existsSync(distCli), "需先执行 npm run build 生成 dist/cli.js");
+    const dir = makeTmp("gw-bin-dist-");
+    const dataDir = path.join(dir, "data");
+    const sock = path.join(dir, "gw.sock");
+    const cfgPath = path.join(dir, "gateway.yaml");
+    fs.writeFileSync(
+      cfgPath,
+      YAML.stringify({
+        data_dir: dataDir,
+        listen: { socket: sock, socket_mode: "0600", host: "", port: 0 },
+        allow_reply: false,
+      }),
+      "utf8",
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: dir,
+      FEISHU_GW_CONFIG: cfgPath,
+      FEISHU_GW_KEY: "",
+      FEISHU_GW_READ_TOKEN: "",
+      FEISHU_GW_REPLY_TOKEN: "",
+      FEISHU_GW_LOCK: "",
+      FEISHU_GW_LOG: "",
+      FEISHU_GW_RESTART_DELAY_MS: "250",
+    };
+    const runBin = (args: string[]) => spawnSync(bin, args, { env, encoding: "utf8", timeout: 25_000 });
+    try {
+      const initRes = runBin(["gateway", "init", "--config", cfgPath]);
+      assert.equal(initRes.status, 0, initRes.stderr);
+
+      const runRes = runBin(["gateway", "run", "--config", cfgPath]);
+      assert.equal(runRes.status, 0, `run failed: ${runRes.stdout}\n${runRes.stderr}`);
+
+      const lockPid = readLockPid(path.join(dataDir, "daemon.lock"));
+      assert.ok(lockPid && isPidAlive(lockPid), "supervisor 进程应存活");
+      const supCmdline = fs.readFileSync(`/proc/${lockPid}/cmdline`, "utf8").split("\0").filter(Boolean);
+      assert.ok(supCmdline.includes(distCli), `supervisor 应运行 dist/cli.js：${supCmdline.join(" ")}`);
+      assert.equal(supCmdline.includes("--experimental-strip-types"), false, "dist 运行态不应带 --experimental-strip-types");
+
+      const workers = findChildNodeWorkerPids(lockPid, "/dist/cli.js");
+      assert.equal(workers.length, 1, "应存在 1 个 dist/cli.js worker 子进程");
+      const workerCmdline = fs.readFileSync(`/proc/${workers[0]}/cmdline`, "utf8").split("\0").filter(Boolean);
+      assert.equal(workerCmdline.includes("--experimental-strip-types"), false, "worker 运行态不应带 --experimental-strip-types");
+
+      const stopRes = runBin(["gateway", "stop", "--config", cfgPath]);
+      assert.equal(stopRes.status, 0, stopRes.stderr);
+      assert.equal(isPidAlive(lockPid), false, "stop 后 supervisor 应退出");
+    } finally {
+      await stopGatewayDaemon({ dataDir, cliFile: distCli, env }).catch(() => undefined);
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

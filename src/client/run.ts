@@ -10,7 +10,7 @@ import { CliOperationError, handleClientCommand } from "./commands.ts";
 import { errMsg, expandHome, setLogToStderr } from "./util.ts";
 
 const CLIENT_GLOBAL_OPTS = `全局选项：
-  -c, --config <path>   客户端配置文件（默认 FEISHU_GW_CLIENT_CONFIG → 安装目录 client.yaml）
+  -c, --config <path>   客户端配置文件（默认 FEISHU_GW_CLIENT_CONFIG → ~/.feishu-cli/client.yaml）
   --json                输出机器可读 JSON 信封（{ ok, data | error }）
   -h, --help            显示帮助`;
 
@@ -142,7 +142,7 @@ export async function runClientCommand(argv: string[]): Promise<number> {
   try {
     const explicit = typeof parsed.values.config === "string" && parsed.values.config.trim();
     const cfgPath = explicit ? path.resolve(expandHome(String(parsed.values.config).trim())) : defaultPwClientConfigPath();
-    const cfg = loadPwClientConfig(cfgPath, { required: explicit ? true : undefined });
+    const cfg = loadPwClientConfig(cfgPath, { required: sub === "setup" ? false : explicit ? true : undefined });
     const kv = new SqliteKvStore(cfg.dataDir);
     try {
       const handled = await handleClientCommand({

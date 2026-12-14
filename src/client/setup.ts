@@ -40,7 +40,7 @@ export interface SetupConfigAdapter {
 export type SetupTokenOrigin = "arg" | "file" | "gateway_tokens" | "env" | "credential" | "env_file";
 
 export interface PersonalWebSetupOptions {
-  /** 指定网关 gateway.yaml 路径（缺省查找 FEISHU_GW_CONFIG 或 <ROOT>/gateway.yaml） */
+  /** 指定网关 gateway.yaml 路径（缺省查找 FEISHU_GW_CONFIG 或 ~/.feishu-gateway/gateway.yaml） */
   gatewayConfig?: string;
   /** 显式指定网关 Unix Socket 路径（与 url 二选一） */
   socket?: string;
@@ -106,19 +106,19 @@ function assertNonEmptyOption(value: string | undefined, flag: string): string |
 
 /**
  * 纯只读解析 `gateway.yaml`（复用 `GatewayConfigSchema`，绝不创建目录或修改磁盘）。
- * 优先级与 `defaultGatewayConfigPath()` 一致：显式路径 > FEISHU_GW_CONFIG > 安装目录 gateway.yaml。
+ * 优先级与 `defaultGatewayConfigPath()` 一致：显式路径 > FEISHU_GW_CONFIG > ~/.feishu-gateway/gateway.yaml。
  */
 export function readGatewayYamlReadOnly(explicitPath: string | undefined, env: NodeJS.ProcessEnv): ParsedGatewayYaml {
   const fromEnv = env.FEISHU_GW_CONFIG?.trim();
   const explicit = explicitPath?.trim();
   const rawFile = explicit || fromEnv || defaultGatewayConfigPath({ env });
-  const file = path.resolve(expandHome(rawFile));
+  const file = path.resolve(expandHome(rawFile, env));
   const required = Boolean(explicit || fromEnv);
 
   const defaults: ParsedGatewayYaml = {
     file,
     exists: false,
-    dataDir: path.resolve(expandHome("~/.feishu-gateway")),
+    dataDir: path.resolve(expandHome("~/.feishu-gateway", env)),
     socket: "~/.feishu-gateway/run/gateway.sock",
     url: "",
     allowReply: false,
@@ -167,15 +167,15 @@ export function readGatewayYamlReadOnly(explicitPath: string | undefined, env: N
   return {
     file,
     exists: true,
-    dataDir: path.resolve(expandHome(cfg.data_dir)),
+    dataDir: path.resolve(expandHome(cfg.data_dir, env)),
     socket: socketRaw,
     url,
     allowReply: cfg.allow_reply,
   };
 }
 
-function readTokenFromPlainFile(filePath: string, label: string): string {
-  const resolved = path.resolve(expandHome(filePath.trim()));
+function readTokenFromPlainFile(filePath: string, label: string, env: NodeJS.ProcessEnv): string {
+  const resolved = path.resolve(expandHome(filePath.trim(), env));
   const openFlags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
   let fd: number;
   try {
@@ -375,8 +375,8 @@ export async function runPersonalWebSetup(
     env,
     { dataDir: adapter.dataDir },
   );
-  const gwSocketAbs = gwYaml?.socket ? path.resolve(expandHome(gwYaml.socket)) : "";
-  const targetSocketAbs = targetSocket ? path.resolve(expandHome(targetSocket)) : "";
+  const gwSocketAbs = gwYaml?.socket ? path.resolve(expandHome(gwYaml.socket, env)) : "";
+  const targetSocketAbs = targetSocket ? path.resolve(expandHome(targetSocket, env)) : "";
   const useGwYamlTokens = Boolean(
     gwYaml &&
       (optGatewayConfig ||
@@ -388,7 +388,7 @@ export async function runPersonalWebSetup(
   let readToken = "";
   let readTokenOrigin: SetupTokenOrigin | undefined;
   if (optReadTokenFile) {
-    readToken = readTokenFromPlainFile(optReadTokenFile, "只读令牌");
+    readToken = readTokenFromPlainFile(optReadTokenFile, "只读令牌", env);
     readTokenOrigin = "file";
   } else if (optReadToken) {
     readToken = optReadToken;
@@ -417,7 +417,7 @@ export async function runPersonalWebSetup(
 
   if (opts.withReply) {
     if (optReplyTokenFile) {
-      replyToken = readTokenFromPlainFile(optReplyTokenFile, "回复令牌");
+      replyToken = readTokenFromPlainFile(optReplyTokenFile, "回复令牌", env);
       replyTokenOrigin = "file";
     } else if (optReplyToken) {
       replyToken = optReplyToken;
@@ -474,7 +474,7 @@ export async function runPersonalWebSetup(
 
   const validated = adapter.validateDocument(doc.toJS() ?? {});
 
-  const resolvedSocketPath = targetSocket ? path.resolve(expandHome(targetSocket)) : undefined;
+  const resolvedSocketPath = targetSocket ? path.resolve(expandHome(targetSocket, env)) : undefined;
   const endpointLabel = resolvedSocketPath ? `unix://${resolvedSocketPath}` : targetUrl;
 
   // 4) 预探测运行中的网关

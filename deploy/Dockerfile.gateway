@@ -17,6 +17,14 @@
 #     -e FEISHU_GW_CONFIG=/etc/feishu-gateway/gateway.yaml \
 #     --env-file /etc/feishu-gateway/secrets.env \
 #     feishu-gateway
+FROM node:22-alpine AS builder
+RUN apk add --no-cache git ca-certificates
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
+RUN npm ci --ignore-scripts
+COPY src ./src
+RUN npm run build
+
 FROM node:22-alpine AS deps
 RUN apk add --no-cache git ca-certificates
 WORKDIR /app
@@ -30,12 +38,10 @@ ARG GW_UID=10001
 ARG GW_GID=10001
 
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json gateway.example.yaml ./
 COPY --from=deps /app/node_modules ./node_modules
-
-# 只拷网关自身目录与入口脚本，物理隔离客户端与其他模块
+COPY --from=builder /app/dist ./dist
 COPY bin/feishu-cli ./bin/
-COPY src ./src
 
 RUN chmod +x /app/bin/feishu-cli \
   && addgroup -S -g "$GW_GID" feishu-gw \
@@ -49,5 +55,5 @@ USER feishu-gw
 ENV FEISHU_GW_CONFIG=/etc/feishu-gateway/gateway.yaml
 
 # 直接以 Node 作为 PID 1 启动，避免 Alpine 无 bash 且确保 SIGTERM 直达网关进程
-ENTRYPOINT ["node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "/app/src/cli.ts"]
+ENTRYPOINT ["node", "/app/dist/cli.js"]
 CMD ["run", "-v"]

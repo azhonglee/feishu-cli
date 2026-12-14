@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defaultGatewayConfigPath, loadGatewayConfig } from "./config.ts";
+import { defaultGatewayConfigPath, expandHomePath, loadGatewayConfig } from "./config.ts";
 import {
   createGatewayKeyFileIfAbsent,
   WebLoginStore,
@@ -30,7 +30,7 @@ timezone: Asia/Shanghai
 `;
 
 export interface InitGatewayOptions {
-  /** 指定网关配置文件路径；缺省使用 FEISHU_GW_CONFIG 或仓库根目录 gateway.yaml */
+  /** 指定网关配置文件路径；缺省使用 FEISHU_GW_CONFIG 或 ~/.feishu-gateway/gateway.yaml */
   configPath?: string;
   /** 若最近一次网关运行使用的是 systemd LoadCredential / 环境变量令牌，显式允许切换为本地文件模式 */
   forceFile?: boolean;
@@ -82,7 +82,7 @@ function ensureGatewayConfigFile(cfgPath: string): "created" | "reused" {
  *   3. 校验或生成读写分离双令牌 `tokens.json`（保留与 systemd LoadCredential / 环境变量令牌的防冲突保护）。
  */
 export function initGateway(opts: InitGatewayOptions = {}): InitGatewayResult {
-  const cfgPath = path.resolve(opts.configPath?.trim() || defaultGatewayConfigPath());
+  const cfgPath = path.resolve(expandHomePath(opts.configPath?.trim() || defaultGatewayConfigPath()));
   const configStatus = ensureGatewayConfigFile(cfgPath);
   const cfg = loadGatewayConfig(cfgPath, { required: true });
 

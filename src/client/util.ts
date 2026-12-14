@@ -17,8 +17,10 @@ export function log(level: "info" | "warn" | "error", msg: string, extra: Record
   (logToStderr || level === "error" ? process.stderr : process.stdout).write(line + "\n");
 }
 
-export function expandHome(p: string): string {
-  return p.startsWith("~/") ? path.join(os.homedir(), p.slice(2)) : p;
+export function expandHome(p: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (p === "~") return env.HOME?.trim() || os.homedir();
+  if (p.startsWith("~/")) return path.join(env.HOME?.trim() || os.homedir(), p.slice(2));
+  return p;
 }
 
 export function errMsg(e: unknown): string {

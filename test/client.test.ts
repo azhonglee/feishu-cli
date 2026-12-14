@@ -168,9 +168,9 @@ describe("feishu-cli client SDK: bridge, setup & im CLI", () => {
   it("reads gateway.yaml read-only with default path and alerts when oc_ deny group cannot be resolved", async () => {
     const tmp = makeTmp("gw-client-alert-");
     try {
-      // readGatewayYamlReadOnly 默认使用安装目录的 defaultGatewayConfigPath
-      const gwProbe = readGatewayYamlReadOnly(undefined, {});
-      assert.equal(gwProbe.file, path.resolve(defaultGatewayConfigPath({ env: {} })));
+      // readGatewayYamlReadOnly 默认使用 ~/.feishu-gateway/gateway.yaml（经 defaultGatewayConfigPath 解析）
+      const gwProbe = readGatewayYamlReadOnly(undefined, { HOME: tmp });
+      assert.equal(gwProbe.file, path.resolve(defaultGatewayConfigPath({ env: { HOME: tmp } })));
 
       // oc_ 排除群无法解析时触发 onAlert 回调
       const alerts: Array<{ key: string; markdown: string }> = [];
